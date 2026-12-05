@@ -20,7 +20,7 @@ def test_register_creates_everything(client):
     me = client.get(f"{URL}/me", headers=auth(t)).json()
     assert me["email"] == "krish@example.com"                 # stored lowercase
     assert me["client_id"].startswith("PT") and len(me["client_id"]) == 8
-    assert me["cash_paise"] == 100_000_000 and me["cash_rupees"] == "1000000"
+    assert me["cash_paise"] == 100_000_000 and me["cash_rupees"] == "1000000.00"
     assert me["kyc_status"] == "PENDING" and me["onboarding_done"] is False
 
 

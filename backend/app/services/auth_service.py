@@ -1,11 +1,11 @@
 import random
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 from typing import Optional
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError
+from app.core.money import fmt_rupees
 from app.core import security
 from app.models import User, Profile, Account, WalletLedger, Watchlist, RefreshToken
 from app.models.enums import KycStatus, LedgerType, UserStatus
@@ -82,4 +82,4 @@ def me(db: Session, user: User) -> dict:
     acc, prof = user_repo.account_of(db, user.id), user.profile
     return dict(id=user.id, email=user.email, role=user.role.value, full_name=prof.full_name, client_id=prof.client_id,
                 kyc_status=prof.kyc_status.value, onboarding_done=prof.onboarding_done, cash_paise=acc.cash_paise,
-                blocked_paise=acc.blocked_paise, cash_rupees=str(Decimal(acc.cash_paise) / 100))
+                blocked_paise=acc.blocked_paise, cash_rupees=fmt_rupees(acc.cash_paise))
