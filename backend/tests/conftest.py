@@ -21,3 +21,20 @@ def user(db):
 @pytest.fixture()
 def stock(db):
     i = Instrument(symbol="TCS", name="TCS", type=InstrumentType.STOCK); db.add(i); db.commit(); return i
+
+
+@pytest.fixture()
+def client():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.core.db import get_db
+    engine = make_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine, expire_on_commit=False)
+
+    def _db():
+        with Session() as s:
+            yield s
+    app.dependency_overrides[get_db] = _db
+    yield TestClient(app)
+    app.dependency_overrides.clear()

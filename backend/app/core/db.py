@@ -1,5 +1,6 @@
 import warnings
 from sqlalchemy import create_engine, event
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
 from .config import settings
 
@@ -9,6 +10,8 @@ warnings.filterwarnings("ignore", message=".*does \\*not\\* support Decimal.*")
 
 def make_engine(url: str):
     kw = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {}
+    if url in ("sqlite://", "sqlite:///:memory:"):
+        kw["poolclass"] = StaticPool          # one shared in-memory DB (used by tests)
     engine = create_engine(url, **kw)
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")

@@ -8,3 +8,4 @@ bcrypt
 yfinance
 httpx
 pytest
+email-validator
