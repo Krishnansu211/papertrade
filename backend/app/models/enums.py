@@ -1,0 +1,33 @@
+from enum import Enum
+
+
+class E(str, Enum):
+    pass
+
+class Role(E): USER = "USER"; ADMIN = "ADMIN"
+class UserStatus(E): ACTIVE = "ACTIVE"; BLOCKED = "BLOCKED"
+class KycStatus(E): PENDING = "PENDING"; VERIFIED = "VERIFIED"; REJECTED = "REJECTED"
+class RiskPref(E): CONSERVATIVE = "CONSERVATIVE"; MODERATE = "MODERATE"; AGGRESSIVE = "AGGRESSIVE"
+class LedgerType(E):
+    DEPOSIT = "DEPOSIT"; WITHDRAW = "WITHDRAW"; BUY = "BUY"; SELL = "SELL"; CHARGES = "CHARGES"
+    IPO_BLOCK = "IPO_BLOCK"; IPO_REFUND = "IPO_REFUND"; MF_BUY = "MF_BUY"; MF_SELL = "MF_SELL"; SIP = "SIP"
+class InstrumentType(E):
+    STOCK = "STOCK"; ETF = "ETF"; INDEX = "INDEX"; FUT = "FUT"; CE = "CE"; PE = "PE"
+class PriceSource(E): LIVE = "LIVE"; SIMULATED = "SIMULATED"
+class Side(E): BUY = "BUY"; SELL = "SELL"
+class OrderType(E): MARKET = "MARKET"; LIMIT = "LIMIT"; SL = "SL"
+class Product(E): DELIVERY = "DELIVERY"; INTRADAY = "INTRADAY"; NRML = "NRML"
+class OrderStatus(E): PENDING = "PENDING"; EXECUTED = "EXECUTED"; CANCELLED = "CANCELLED"; REJECTED = "REJECTED"
+class FnoKind(E): FUT = "FUT"; CE = "CE"; PE = "PE"
+class MfCategory(E): EQUITY = "EQUITY"; DEBT = "DEBT"; HYBRID = "HYBRID"; INDEX = "INDEX"
+class MfPlan(E): DIRECT = "DIRECT"; REGULAR = "REGULAR"
+class MfOption(E): GROWTH = "GROWTH"; IDCW = "IDCW"
+class MfOrderKind(E): LUMPSUM = "LUMPSUM"; SIP = "SIP"; REDEEM = "REDEEM"
+class MfOrderStatus(E): PENDING = "PENDING"; COMPLETED = "COMPLETED"; FAILED = "FAILED"
+class SipFrequency(E): WEEKLY = "WEEKLY"; MONTHLY = "MONTHLY"
+class SipStatus(E): ACTIVE = "ACTIVE"; PAUSED = "PAUSED"; CANCELLED = "CANCELLED"
+class IpoStatus(E): UPCOMING = "UPCOMING"; OPEN = "OPEN"; CLOSED = "CLOSED"; ALLOTTED = "ALLOTTED"; LISTED = "LISTED"
+class IpoAppStatus(E): APPLIED = "APPLIED"; ALLOTTED = "ALLOTTED"; NOT_ALLOTTED = "NOT_ALLOTTED"; CANCELLED = "CANCELLED"
+class AlertCondition(E): ABOVE = "ABOVE"; BELOW = "BELOW"
+class AlertStatus(E): ACTIVE = "ACTIVE"; TRIGGERED = "TRIGGERED"; CANCELLED = "CANCELLED"
+class JobStatus(E): RUNNING = "RUNNING"; OK = "OK"; FAILED = "FAILED"
