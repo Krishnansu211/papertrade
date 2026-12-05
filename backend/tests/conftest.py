@@ -1,0 +1,23 @@
+import pytest
+from sqlalchemy.orm import sessionmaker
+from app.core.db import make_engine
+from app.models import Base, User, Instrument
+from app.models.enums import InstrumentType
+
+
+@pytest.fixture()
+def db():
+    engine = make_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine, expire_on_commit=False)() as s:
+        yield s
+
+
+@pytest.fixture()
+def user(db):
+    u = User(email="a@b.com", password_hash="x"); db.add(u); db.commit(); return u
+
+
+@pytest.fixture()
+def stock(db):
+    i = Instrument(symbol="TCS", name="TCS", type=InstrumentType.STOCK); db.add(i); db.commit(); return i
