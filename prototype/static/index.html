@@ -1,0 +1,102 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaperTrade</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#222}
+.demo{background:#fff3cd;text-align:center;padding:4px;font-size:13px}
+.bar{display:flex;gap:24px;padding:10px 20px;background:#fff;border-bottom:1px solid #ddd;flex-wrap:wrap;align-items:center}
+.idx b{margin-right:6px}.up{color:#0a9d5b}.down{color:#e5484d}
+main{max-width:1000px;margin:16px auto;padding:0 12px}
+.tabs button{padding:8px 16px;border:0;background:none;cursor:pointer;font-size:15px}
+.tabs button.on{border-bottom:2px solid #5367ff;font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff}
+td,th{padding:9px 10px;border-bottom:1px solid #eee;text-align:left}
+tr.row{cursor:pointer}tr.row:hover{background:#f0f3ff}
+.card{background:#fff;padding:16px;border-radius:8px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+input,select{padding:8px;margin:4px 0;border:1px solid #ccc;border-radius:6px;width:100%;box-sizing:border-box}
+button.btn{padding:9px 16px;border:0;border-radius:6px;color:#fff;background:#5367ff;cursor:pointer}
+.buy{background:#0a9d5b!important}.sell{background:#e5484d!important}
+#modal{display:none;position:fixed;inset:0;background:#0006;overflow:auto}
+#modal>div{background:#fff;max-width:640px;margin:30px auto;padding:20px;border-radius:10px}
+.auth{max-width:340px;margin:60px auto}
+</style></head><body>
+<div class="demo">Demo only - virtual money, no real trading. <span id="src"></span></div>
+<div id="app"></div>
+<div id="modal"><div id="mbody"></div></div>
+<script>
+let T=localStorage.token,tab='explore',cur=null,chart=null,stocks=[],q='';
+const $=s=>document.querySelector(s);
+const f=n=>Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cl=n=>n>=0?'up':'down';
+async function api(p,m='GET',b){
+  const r=await fetch('/api'+p,{method:m,headers:{'Content-Type':'application/json',...(T?{Authorization:'Bearer '+T}:{})},body:b?JSON.stringify(b):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(r.status==401&&T){logout();}
+  if(!r.ok)throw new Error(typeof d.detail=='string'?d.detail:'Something went wrong');return d;}
+function logout(){localStorage.removeItem('token');T=null;render();}
+function authView(){
+  $('#app').innerHTML=`<div class="card auth"><h2>PaperTrade</h2>
+  <input id="em" placeholder="Email"><input id="pw" type="password" placeholder="Password (min 6)">
+  <p id="err" class="down"></p><button class="btn" onclick="auth('login')">Log in</button>
+  <button class="btn" style="background:#888" onclick="auth('register')">Sign up</button></div>`;}
+async function auth(k){try{const d=await api('/'+k,'POST',{email:$('#em').value,password:$('#pw').value});
+  T=d.token;localStorage.token=T;render();}catch(e){$('#err').textContent=e.message}}
+async function render(){
+  if(!T)return authView();
+  $('#app').innerHTML=`<div class="bar" id="idx"></div><main><div class="tabs">
+  ${['explore','portfolio','orders','watchlist','funds'].map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';render()">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}
+  <button onclick="logout()" style="float:right">Log out</button></div><div id="view"></div></main>`;
+  await refresh();}
+async function refresh(){
+  if(!T)return;
+  try{const m=await api('/market');
+   $('#idx').innerHTML=m.indices.map(i=>`<span class="idx"><b>${i.name}</b>${f(i.price)} <span class="${cl(i.change)}">${i.change>=0?'+':''}${f(i.change)} (${i.pct}%)</span></span>`).join('')
+    +`<span>${m.open?'🟢 Market open':'🔴 Market closed'}</span>`;
+   $('#src').textContent=m.indices[0].source=='live'?'Prices: live (Yahoo Finance, may be delayed)':'Prices: simulated (live feed unavailable)';
+   if(cur){await showQuote();return;}
+   await views[tab]();}catch(e){}}
+const rows=l=>l.map(s=>`<tr class="row" onclick="openStock('${s.symbol}')"><td>${s.symbol}</td><td>₹${f(s.price)}</td><td class="${cl(s.change)}">${f(s.change)} (${s.pct}%)</td></tr>`).join('');
+const views={
+ async explore(){stocks=await api('/stocks');const v=stocks.filter(s=>s.symbol.includes(q.toUpperCase()));
+  const g=[...stocks].sort((a,b)=>b.pct-a.pct);
+  $('#view').innerHTML=`<div class="card"><b>Top gainers:</b> ${g.slice(0,3).map(s=>s.symbol+' '+s.pct+'%').join(', ')} &nbsp; <b>Top losers:</b> ${g.slice(-3).map(s=>s.symbol+' '+s.pct+'%').join(', ')}</div>
+  <input placeholder="Search stocks" value="${q}" oninput="q=this.value;views.explore()" autofocus>
+  <table><tr><th>Stock<th>Price<th>Change</tr>${rows(v)}</table>`;},
+ async watchlist(){const l=await api('/watchlist');
+  $('#view').innerHTML=l.length?`<table><tr><th>Stock<th>Price<th>Change</tr>${rows(l)}</table>`:'<div class="card">Your watchlist is empty. Open a stock and tap Watch.</div>';},
+ async portfolio(){const p=await api('/portfolio');
+  $('#view').innerHTML=`<div class="grid"><div class="card">Total value<h3>₹${f(p.total_value)}</h3></div><div class="card">Cash<h3>₹${f(p.cash)}</h3></div>
+  <div class="card">Invested<h3>₹${f(p.invested)}</h3></div><div class="card">P&L<h3 class="${cl(p.pnl)}">₹${f(p.pnl)}</h3></div></div>
+  <table><tr><th>Stock<th>Qty<th>Avg<th>LTP<th>Current<th>P&L</tr>${p.holdings.map(h=>`<tr class="row" onclick="openStock('${h.symbol}')"><td>${h.symbol}<td>${h.qty}<td>${f(h.avg)}<td>${f(h.price)}<td>${f(h.current)}<td class="${cl(h.pnl)}">${f(h.pnl)} (${h.pnl_pct}%)</tr>`).join('')||'<tr><td colspan=6>No holdings yet. Buy a stock from Explore.</tr>'}</table>`;},
+ async orders(){const o=await api('/orders');
+  $('#view').innerHTML=`<table><tr><th>Time<th>Stock<th>Side<th>Type<th>Qty<th>Price<th>Charges<th>Status<th></tr>${o.map(x=>`<tr><td>${x.created.slice(5,16).replace('T',' ')}<td>${x.symbol}<td class="${x.side=='BUY'?'up':'down'}">${x.side}<td>${x.type}${x.limit_price?' @'+x.limit_price:''}<td>${x.qty}<td>${x.price?f(x.price):'-'}<td>${x.charges?f(x.charges):'-'}<td>${x.status}${x.note?' ('+x.note+')':''}<td>${x.status=='PENDING'?`<button onclick="cancelOrder(${x.id})">Cancel</button>`:''}</tr>`).join('')||'<tr><td colspan=9>No orders yet.</tr>'}</table>`;},
+ async funds(){const p=await api('/portfolio');
+  $('#view').innerHTML=`<div class="card"><h3>Cash: ₹${f(p.cash)}</h3><input id="amt" type="number" placeholder="Amount">
+  <button class="btn" onclick="fund('add')">Add money</button> <button class="btn" style="background:#888" onclick="fund('withdraw')">Withdraw</button></div>
+  <table><tr><th>Time<th>Type<th>Details<th>Amount</tr>${p.txns.map(t=>`<tr><td>${t.ts.slice(5,16).replace('T',' ')}<td>${t.kind}<td>${t.note}<td class="${cl(t.amount)}">${f(t.amount)}</tr>`).join('')}</table>`;}
+};
+async function fund(k){try{await api('/funds/'+k,'POST',{amount:+$('#amt').value});render();}catch(e){alert(e.message)}}
+async function cancelOrder(id){try{await api('/orders/'+id,'DELETE');views.orders();}catch(e){alert(e.message)}}
+async function openStock(s){cur=s;$('#modal').style.display='block';
+  $('#mbody').innerHTML=`<button onclick="closeModal()" style="float:right">✕</button><h2>${s}</h2><h1 id="px"></h1>
+  <canvas id="ch" height="110"></canvas><p id="hsrc" style="font-size:12px;color:#888"></p>
+  <select id="side"><option>BUY</option><option>SELL</option></select>
+  <select id="typ" onchange="$('#lp').style.display=this.value=='LIMIT'?'block':'none'"><option>MARKET</option><option>LIMIT</option></select>
+  <input id="qty" type="number" min="1" value="1" placeholder="Quantity"><input id="lp" type="number" placeholder="Limit price" style="display:none">
+  <p id="oerr" class="down"></p><button class="btn buy" onclick="order()">Place order</button>
+  <button class="btn" onclick="api('/watchlist/${s}','POST').then(()=>alert('Added to watchlist'))">+ Watch</button>
+  <button class="btn" style="background:#888" onclick="api('/watchlist/${s}','DELETE').then(()=>alert('Removed'))">- Unwatch</button>`;
+  showQuote();
+  const h=await api('/history/'+s);$('#hsrc').textContent='Chart: '+h.source+' 3-month closing prices';
+  if(chart)chart.destroy();
+  chart=new Chart($('#ch'),{type:'line',data:{labels:h.points.map(p=>p.d),datasets:[{data:h.points.map(p=>p.c),borderColor:'#5367ff',pointRadius:0,tension:.2}]},options:{plugins:{legend:{display:false}}}});}
+async function showQuote(){const x=(await api('/stocks')).find(s=>s.symbol==cur);
+  if(x&&$('#px'))$('#px').innerHTML=`₹${f(x.price)} <small class="${cl(x.change)}">${f(x.change)} (${x.pct}%)</small>`;}
+function closeModal(){cur=null;$('#modal').style.display='none';render();}
+async function order(){try{const t=$('#typ').value;
+  const r=await api('/orders','POST',{symbol:cur,side:$('#side').value,type:t,qty:+$('#qty').value,limit_price:t=='LIMIT'?+$('#lp').value:null});
+  alert('Order '+r.status.toLowerCase());closeModal();}catch(e){$('#oerr').textContent=e.message}}
+render();setInterval(refresh,5000);
+</script></body></html>
