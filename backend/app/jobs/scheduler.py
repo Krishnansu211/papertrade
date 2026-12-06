@@ -4,7 +4,7 @@ from datetime import datetime
 from app.core.config import settings
 from app.core.db import SessionLocal
 from app.providers import get_provider
-from app.services import price_service
+from app.services import order_service, price_service
 
 log = logging.getLogger("papertrade.jobs")
 
@@ -13,6 +13,7 @@ def price_refresh_job():
     try:
         with SessionLocal() as db:
             price_service.refresh_prices(db, get_provider())
+            order_service.match_pending(db)          # fill limit orders whose price was reached
     except Exception as e:                       # never let the job die; show the problem in /health
         log.exception("price refresh failed")
         price_service.PRICE_STATUS["error"] = str(e)[:200]
