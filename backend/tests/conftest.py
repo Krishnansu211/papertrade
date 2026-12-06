@@ -1,3 +1,5 @@
+import os
+os.environ["SCHEDULER_ENABLED"] = "false"
 import pytest
 from sqlalchemy.orm import sessionmaker
 from app.core.db import make_engine
@@ -36,7 +38,9 @@ def client():
         with Session() as s:
             yield s
     app.dependency_overrides[get_db] = _db
-    yield TestClient(app)
+    c = TestClient(app)
+    c.Session = Session
+    yield c
     app.dependency_overrides.clear()
 
 
@@ -45,3 +49,10 @@ def authed(client):
     """A registered user: returns (client, auth headers)."""
     r = client.post("/api/v1/auth/register", json={"full_name": "Test User", "email": "t@example.com", "password": "secret123"})
     return client, {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+@pytest.fixture()
+def seeded(client):
+    from app.seed.run import run_all
+    with client.Session() as s:
+        run_all(s)
+    return client

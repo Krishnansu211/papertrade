@@ -9,3 +9,4 @@ yfinance
 httpx
 pytest
 email-validator
+apscheduler

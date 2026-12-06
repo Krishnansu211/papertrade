@@ -17,6 +17,9 @@ def make_engine(url: str):
         @event.listens_for(engine, "connect")
         def _fk_on(conn, _):  # SQLite ignores foreign keys unless asked
             conn.execute("PRAGMA foreign_keys=ON")
+            if "memory" not in url and url != "sqlite://":
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA busy_timeout=5000")
     return engine
 
 
