@@ -24,7 +24,7 @@ from app.models import Holding, Instrument, Order, PriceSnapshot, Trade, User
 from app.models.enums import InstrumentType, LedgerType, OrderStatus, OrderType, Product, Side
 from app.repositories import instrument_repo, order_repo, wallet_repo
 from app.schemas.order import ChargesOut, EstimateOut, OrderIn, OrderOut, OrderPage
-from . import audit_service, charges as charges_calc, wallet_service
+from . import audit_service, charges as charges_calc, notification_service, wallet_service
 
 MAX_ORDER_VALUE_PAISE = 10_000_000 * 100          # Rs 1 crore per order
 TRADABLE = (InstrumentType.STOCK, InstrumentType.ETF)
@@ -99,6 +99,7 @@ def _fill(db: Session, order: Order, symbol: str, price: int) -> None:
     db.add(Trade(order_id=order.id, qty=qty, price_paise=price, brokerage_paise=ch.brokerage_paise, stt_paise=ch.stt_paise,
                  gst_paise=ch.gst_paise, stamp_duty_paise=ch.stamp_duty_paise, exchange_fee_paise=ch.exchange_fee_paise))
     audit_service.record(db, uid, "ORDER_EXECUTED", "order", order.id, {"price_paise": price, "qty": qty})
+    notification_service.notify(db, uid, f"Order executed: {note}", f"Charges: Rs {ch.total_paise / 100:,.2f}", "ORDER")
 
 
 def _try_fill(db: Session, order: Order, symbol: str, price: int) -> bool:
@@ -110,6 +111,7 @@ def _try_fill(db: Session, order: Order, symbol: str, price: int) -> bool:
     except AppError as e:
         db.execute(update(Order).where(Order.id == order.id, Order.status == OrderStatus.PENDING).values(
             status=OrderStatus.REJECTED, reject_reason=e.message), execution_options={"synchronize_session": False})
+        notification_service.notify(db, order.user_id, f"Order rejected: {symbol}", e.message, "ORDER")
         return False
 
 
