@@ -30,6 +30,6 @@ def get_instrument(symbol: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{symbol}/candles", response_model=CandlesOut)
-def get_candles(symbol: str, interval: str = "1d", days: int = Query(90, ge=5, le=365), db: Session = Depends(get_db)):
+def get_candles(symbol: str, interval: str = "1d", days: int = Query(90, ge=5, le=250), db: Session = Depends(get_db)):
     """Daily candles for charts. Generated and cached on first request."""
     return svc.candles(db, symbol, interval, days)

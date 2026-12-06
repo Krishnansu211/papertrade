@@ -82,3 +82,25 @@ def test_health_reports_price_status(seeded):
         price_service.refresh_prices(s, SimulatedProvider())
     prices = seeded.get("/api/v1/health").json()["prices"]
     assert prices["provider"] == "simulated" and prices["simulated"] == 28
+
+def test_candles_count_ignores_market_holidays(seeded, monkeypatch):
+    """Real data has holidays. Asking for 30 candles must return 30 trading days, not 'whatever fits in 45 calendar days'."""
+    from datetime import date, timedelta
+    from app.providers.base import Candle, PriceProvider
+
+    class WithHolidays(PriceProvider):
+        name = "holidays"
+        def fetch(self, items): return {}
+        def history(self, item, days):
+            rows, d, n = [], date.today(), 0
+            while len(rows) < days:
+                if d.weekday() < 5:
+                    n += 1
+                    if n % 5 != 0:                                  # every 5th weekday is a "holiday"
+                        rows.append(Candle(d, 100, 101, 99, 100, 1000))
+                d -= timedelta(days=1)
+            return rows[::-1]
+
+    monkeypatch.setattr("app.services.instrument_service.get_provider", lambda: WithHolidays())
+    r = seeded.get(f"{I}/TCS/candles?days=30").json()
+    assert len(r["candles"]) == 30

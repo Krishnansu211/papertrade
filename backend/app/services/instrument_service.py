@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
 from sqlalchemy import select
@@ -40,27 +40,27 @@ def get_one(db: Session, symbol: str) -> InstrumentOut:
 def search(db: Session, q: str, limit: int):
     ins, mfs = instrument_repo.search(db, q, limit)
     return [SearchHit(type=t.value, symbol=s, name=n) for t, s, n in ins] + [SearchHit(type="MF", symbol=str(c), name=n) for c, n in mfs]
-
-
 def candles(db: Session, symbol: str, interval: str, days: int) -> CandlesOut:
+    """Last `days` trading-day candles. Counts candles, not calendar days, so market holidays do not shorten the result."""
     if interval != "1d": raise AppError(400, "INTERVAL_NOT_SUPPORTED", "Only interval=1d is supported for now.")
     row = instrument_repo.by_symbol(db, symbol)
     if not row: raise AppError(404, "INSTRUMENT_NOT_FOUND", f"No instrument with symbol '{symbol.upper()}'.")
     ins, snap, _ = row
-    cutoff = datetime.now(timezone.utc) - timedelta(days=days * 7 // 5 + 3)
-    q = select(PriceCandle).where(PriceCandle.instrument_id == ins.id, PriceCandle.interval == interval, PriceCandle.ts >= cutoff)
-    rows = db.scalars(q.order_by(PriceCandle.ts)).all()
-    if len(rows) < min(days, 20):                       # not cached yet: backfill once from the provider
+    base = select(PriceCandle).where(PriceCandle.instrument_id == ins.id, PriceCandle.interval == interval)
+    latest = lambda: db.scalars(base.order_by(PriceCandle.ts.desc()).limit(days)).all()
+    rows = latest()
+    if len(rows) < min(days, 200):                      # not cached yet: backfill about one year from the provider
+        have = {t.date() for t in db.scalars(select(PriceCandle.ts).where(
+            PriceCandle.instrument_id == ins.id, PriceCandle.interval == interval)).all()}
         item = ProviderItem(ins.symbol, ins.provider_symbol or ins.symbol, snap.ltp_paise / 100, snap.prev_close_paise / 100)
-        have = {r.ts.date() for r in rows}
-        for c in get_provider().history(item, max(days, 120)):
+        for c in get_provider().history(item, 250):
             if c.day in have: continue
             db.add(PriceCandle(instrument_id=ins.id, interval=interval, ts=datetime(c.day.year, c.day.month, c.day.day, tzinfo=timezone.utc),
                                open_paise=to_paise(Decimal(str(c.open))), high_paise=to_paise(Decimal(str(c.high))),
                                low_paise=to_paise(Decimal(str(c.low))), close_paise=to_paise(Decimal(str(c.close))), volume=c.volume))
         db.commit()
-        rows = db.scalars(q.order_by(PriceCandle.ts)).all()
-    rows = rows[-days:]
+        rows = latest()
+    rows = sorted(rows, key=lambda r: r.ts)
     return CandlesOut(symbol=ins.symbol, interval=interval, candles=[
         CandleOut(date=str(r.ts.date()), open_paise=r.open_paise, high_paise=r.high_paise, low_paise=r.low_paise,
                   close_paise=r.close_paise, volume=r.volume) for r in rows])
