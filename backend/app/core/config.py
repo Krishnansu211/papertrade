@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_DAYS: int = 7
     DATABASE_URL: str = "sqlite:///./papertrade.db"
     SECRET_KEY: str = "change-me"
+    BCRYPT_ROUNDS: int = 12
     PRICE_PROVIDER: str = "yahoo"  # yahoo | simulated
     NAV_PROVIDER: str = "mfapi"            # mfapi | simulated (simulated is for offline demos only)        
     PRICE_REFRESH_SECONDS: int = 15

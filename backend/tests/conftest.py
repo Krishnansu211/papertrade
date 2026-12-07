@@ -1,5 +1,6 @@
 import os
 os.environ["SCHEDULER_ENABLED"] = "false"
+os.environ["BCRYPT_ROUNDS"] = "4"
 import pytest
 from sqlalchemy.orm import sessionmaker
 from app.core.db import make_engine
