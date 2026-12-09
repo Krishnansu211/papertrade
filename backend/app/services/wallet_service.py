@@ -74,3 +74,36 @@ def ledger(db: Session, user_id: int, limit: int, offset: int, entry_type: Optio
                             balance_after_paise=r.balance_after_paise, balance_after_rupees=fmt_rupees(r.balance_after_paise),
                             ref_type=r.ref_type, ref_id=r.ref_id, note=r.note, created_at=r.created_at) for r in rows]
     return LedgerPage(total=total, limit=limit, offset=offset, items=items)
+
+
+
+
+# ---- blocked funds (IPO bids). cash_paise is available cash, so blocking moves money out of it into blocked_paise.
+def block(db: Session, user_id: int, amount_paise: int, ref_type: Optional[str] = None, ref_id: Optional[int] = None,
+          note: Optional[str] = None) -> int:
+    """Available cash -> blocked. Ledger: IPO_BLOCK (negative, because available cash goes down)."""
+    if amount_paise <= 0: raise AppError(400, "INVALID_AMOUNT", "Amount must be positive.")
+    res = db.execute(update(Account).where(Account.user_id == user_id, Account.cash_paise >= amount_paise)
+                     .values(cash_paise=Account.cash_paise - amount_paise, blocked_paise=Account.blocked_paise + amount_paise),
+                     execution_options={"synchronize_session": False})
+    if res.rowcount == 0: raise AppError(400, "INSUFFICIENT_FUNDS", "Not enough available cash for this transaction.")
+    return _post(db, user_id, LedgerType.IPO_BLOCK, -amount_paise, ref_type, ref_id, note)
+
+
+def release(db: Session, user_id: int, amount_paise: int, ref_type: Optional[str] = None, ref_id: Optional[int] = None,
+            note: Optional[str] = None) -> int:
+    """Blocked -> available cash. Ledger: IPO_REFUND (positive)."""
+    if amount_paise <= 0: raise AppError(400, "INVALID_AMOUNT", "Amount must be positive.")
+    res = db.execute(update(Account).where(Account.user_id == user_id, Account.blocked_paise >= amount_paise)
+                     .values(blocked_paise=Account.blocked_paise - amount_paise, cash_paise=Account.cash_paise + amount_paise),
+                     execution_options={"synchronize_session": False})
+    if res.rowcount == 0: raise AppError(500, "BLOCKED_FUNDS_MISMATCH", "Blocked funds do not cover this release.")
+    return _post(db, user_id, LedgerType.IPO_REFUND, amount_paise, ref_type, ref_id, note)
+
+
+def consume_blocked(db: Session, user_id: int, amount_paise: int) -> None:
+    """Blocked money becomes the payment for allotted shares. No cash moves, so there is no ledger row
+    (the money already left available cash when it was blocked)."""
+    res = db.execute(update(Account).where(Account.user_id == user_id, Account.blocked_paise >= amount_paise)
+                     .values(blocked_paise=Account.blocked_paise - amount_paise), execution_options={"synchronize_session": False})
+    if res.rowcount == 0: raise AppError(500, "BLOCKED_FUNDS_MISMATCH", "Blocked funds do not cover this payment.")

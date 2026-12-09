@@ -5,7 +5,7 @@ from app.core.config import settings
 from app.core.db import SessionLocal
 from app.providers import get_provider
 from app.services import alert_service, order_service, price_service
-from . import mf_jobs
+from . import mf_jobs,ipo_jobs
 
 log = logging.getLogger("papertrade.jobs")
 
@@ -27,5 +27,6 @@ def start_scheduler() -> BackgroundScheduler:
                 max_instances=1, coalesce=True, next_run_time=datetime.now())     # first run immediately
     sch.add_job(mf_jobs.sip_job, "interval", seconds=60, id="sip_runner", max_instances=1, coalesce=True)
     sch.add_job(mf_jobs.nav_job, "interval", hours=1, id="nav_refresh", max_instances=1, coalesce=True, next_run_time=datetime.now())
+    sch.add_job(ipo_jobs.ipo_job, "interval", seconds=60, id="ipo_lifecycle", max_instances=1, coalesce=True, next_run_time=datetime.now())
     sch.start()
     return sch
